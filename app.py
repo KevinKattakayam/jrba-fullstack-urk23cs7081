@@ -348,6 +348,11 @@ def health():
     return jsonify({"status": "ok", "env": app.config["APP_ENV"]})
 
 
+@app.get("/")
+def index():
+    return app.send_static_file("index.html")
+
+
 @app.get("/api/courts")
 def courts():
     sport = request.args.get("sport")

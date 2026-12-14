@@ -1,0 +1,123 @@
+<!doctype html>
+<!-- AI-assisted: OpenAI Codex. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102527">
+  <title>Aadukalam Sports Arena · Court booking</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-content">
+      <a class="brand" href="/" aria-label="Aadukalam Sports Arena home">
+        <span class="brand-mark" aria-hidden="true">A</span>
+        <span class="brand-name">Aadukalam <small>Sports Arena</small></span>
+      </a>
+      <div class="account-bar">
+        <span id="user-info" hidden></span>
+        <button id="logout-btn" class="button button-light button-small" type="button" hidden>Log out</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="intro" aria-labelledby="page-title">
+      <p class="eyebrow">Your game starts here</p>
+      <h1 id="page-title">Find your court. Make your play.</h1>
+      <p>Browse live availability, reserve your time, and keep every game in one place.</p>
+    </section>
+
+    <div id="message" class="message" role="status" aria-live="polite" hidden></div>
+
+    <section id="auth-section" class="auth-grid" aria-label="Account access">
+      <form id="login-form" class="card auth-card">
+        <p class="section-kicker">Welcome back</p>
+        <h2>Log in</h2>
+        <label for="login-email">Email</label>
+        <input id="login-email" name="email" type="email" autocomplete="email" required>
+        <label for="login-password">Password</label>
+        <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+        <button class="button button-primary" type="submit">Log in</button>
+      </form>
+
+      <form id="register-form" class="card auth-card">
+        <p class="section-kicker">New to Aadukalam?</p>
+        <h2>Create an account</h2>
+        <label for="reg-name">Name</label>
+        <input id="reg-name" name="name" type="text" autocomplete="name" minlength="2" maxlength="60" required>
+        <label for="reg-email">Email</label>
+        <input id="reg-email" name="email" type="email" autocomplete="email" required>
+        <label for="reg-password">Password</label>
+        <input id="reg-password" name="password" type="password" autocomplete="new-password" minlength="8" required>
+        <p class="field-hint">At least 8 characters, including a letter and a number.</p>
+        <button class="button button-secondary" type="submit">Create account</button>
+      </form>
+    </section>
+
+    <div class="main-grid">
+      <section class="card booking-card" aria-labelledby="booking-title">
+        <div class="section-heading">
+          <div>
+            <p class="section-kicker">Reserve your game</p>
+            <h2 id="booking-title">Book a court</h2>
+          </div>
+          <span class="section-tag">6 am – 10 pm</span>
+        </div>
+
+        <div class="booking-controls">
+          <div class="field">
+            <label for="court-select">Court</label>
+            <select id="court-select"><option value="">Loading courts…</option></select>
+          </div>
+          <div class="field">
+            <label for="date-input">Date</label>
+            <input id="date-input" type="date">
+          </div>
+          <div class="field">
+            <label for="hours-select">Duration</label>
+            <select id="hours-select">
+              <option value="1">1 hour</option>
+              <option value="2">2 hours</option>
+              <option value="3">3 hours</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="slots-heading">
+          <h3>Available start times</h3>
+          <div class="legend" aria-label="Slot colours">
+            <span><i class="legend-dot legend-available" aria-hidden="true"></i>Available</span>
+            <span><i class="legend-dot legend-booked" aria-hidden="true"></i>Booked</span>
+            <span><i class="legend-dot legend-selected" aria-hidden="true"></i>Selected</span>
+          </div>
+        </div>
+        <div id="slots" class="slots-grid" aria-live="polite">Loading availability…</div>
+      </section>
+
+      <aside class="card summary-card" aria-labelledby="summary-title">
+        <p class="section-kicker">Ready when you are</p>
+        <h2 id="summary-title">Booking summary</h2>
+        <div id="quote" class="quote" aria-live="polite">Choose a slot to review your booking.</div>
+        <button id="book-btn" class="button button-primary" type="button" disabled>Book this slot</button>
+        <p class="summary-note">The final amount is calculated when your booking is confirmed.</p>
+      </aside>
+    </div>
+
+    <section class="card history-card" aria-labelledby="history-title">
+      <div class="section-heading">
+        <div>
+          <p class="section-kicker">Your schedule</p>
+          <h2 id="history-title">My bookings</h2>
+        </div>
+      </div>
+      <ul id="my-bookings" class="booking-list" aria-live="polite"></ul>
+    </section>
+  </main>
+
+  <footer class="site-footer">Aadukalam Sports Arena · Make room for the game.</footer>
+  <script src="/static/quote.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>
