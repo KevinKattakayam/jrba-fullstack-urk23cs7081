@@ -3,15 +3,19 @@ import os
 import re
 import sqlite3
 from datetime import date
+from functools import wraps
 from pathlib import Path
 
-from flask import Flask, g, jsonify, request
-from werkzeug.security import generate_password_hash
+from flask import Flask, g, jsonify, request, session
+from werkzeug.security import check_password_hash, generate_password_hash
 
 
 app = Flask(__name__)
 app.config["DATABASE_PATH"] = os.environ.get("DATABASE_PATH", "arena.db")
 app.config["APP_ENV"] = os.environ.get("APP_ENV", "development")
+app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-only-change-me")
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
 
 def get_db():
@@ -55,6 +59,146 @@ def active_court(court_id):
         "SELECT id, name, sport, price_per_hour FROM courts WHERE id = ? AND is_active = 1",
         (court_id,),
     ).fetchone()
+
+
+def current_user():
+    user_id = session.get("user_id")
+    if type(user_id) is not int:
+        return None
+    return get_db().execute(
+        "SELECT id, name, email, role FROM users WHERE id = ?",
+        (user_id,),
+    ).fetchone()
+
+
+def login_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        user = current_user()
+        if user is None:
+            return jsonify({"error": "Login required"}), 401
+        g.current_user = user
+        return view(*args, **kwargs)
+
+    return wrapped
+
+
+def staff_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        user = current_user()
+        if user is None:
+            return jsonify({"error": "Login required"}), 401
+        if user["role"] != "staff":
+            return jsonify({"error": "Staff only"}), 403
+        g.current_user = user
+        return view(*args, **kwargs)
+
+    return wrapped
+
+
+def json_object():
+    if not request.is_json:
+        return None, (jsonify({"error": "Request body must be JSON"}), 400)
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return None, (
+            jsonify({"error": "Validation failed", "details": {"body": "JSON object required"}}),
+            400,
+        )
+    return data, None
+
+
+@app.post("/api/auth/register")
+def register():
+    data, error = json_object()
+    if error is not None:
+        return error
+
+    name = data.get("name")
+    email = data.get("email")
+    password = data.get("password")
+    errors = {}
+
+    if not isinstance(name, str) or not 2 <= len(name.strip()) <= 60:
+        errors["name"] = "Name must be 2 to 60 characters"
+    else:
+        name = name.strip()
+    if isinstance(email, str):
+        email = email.strip().lower()
+    if not isinstance(email, str) or len(email) > 254 or re.fullmatch(
+        r"[^.\s@]+(?:\.[^.\s@]+)*@"
+        r"[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?"
+        r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+",
+        email,
+    ) is None:
+        errors["email"] = "Enter a valid email address"
+    if not isinstance(password, str) or (
+        len(password) < 8
+        or not any(character.isalpha() for character in password)
+        or not any(character.isdigit() for character in password)
+    ):
+        errors["password"] = "Password needs 8 characters, a letter and a digit"
+    if errors:
+        return jsonify({"error": "Validation failed", "details": errors}), 400
+
+    db = get_db()
+    try:
+        cursor = db.execute(
+            "INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, 'customer')",
+            (name, email, generate_password_hash(password)),
+        )
+        db.commit()
+    except sqlite3.IntegrityError as exc:
+        if "users.email" in str(exc):
+            return jsonify({"error": "Email already registered"}), 409
+        raise
+
+    user = db.execute(
+        "SELECT id, name, email, role FROM users WHERE id = ?",
+        (cursor.lastrowid,),
+    ).fetchone()
+    session.clear()
+    session["user_id"] = user["id"]
+    return jsonify({"user": dict(user)}), 201
+
+
+@app.post("/api/auth/login")
+def login():
+    data, error = json_object()
+    if error is not None:
+        return error
+    errors = {}
+    if not isinstance(data.get("email"), str):
+        errors["email"] = "Email must be a string"
+    if not isinstance(data.get("password"), str):
+        errors["password"] = "Password must be a string"
+    if errors:
+        return jsonify({"error": "Validation failed", "details": errors}), 400
+
+    email = data["email"].strip().lower()
+    user = get_db().execute(
+        "SELECT id, name, email, role, password_hash FROM users WHERE email = ?",
+        (email,),
+    ).fetchone()
+    if user is None or not check_password_hash(user["password_hash"], data["password"]):
+        return jsonify({"error": "Invalid email or password"}), 401
+
+    session.clear()
+    session["user_id"] = user["id"]
+    return jsonify({"user": {key: user[key] for key in ("id", "name", "email", "role")}})
+
+
+@app.post("/api/auth/logout")
+def logout():
+    session.clear()
+    return jsonify({"status": "logged out"})
+
+
+@app.get("/api/auth/me")
+@login_required
+def me():
+    return jsonify({"user": dict(g.current_user)})
 
 
 @app.get("/api/health")
