@@ -2,7 +2,7 @@
 
 A fictional educational assessment demonstration built with Flask and SQLite for browsing sports courts, checking availability, and managing bookings.
 
-**Live application:** [Add deployed URL after deployment]
+**Live application:** [https://jrba-fullstack-urk23cs7081.onrender.com](https://jrba-fullstack-urk23cs7081.onrender.com)
 
 ## Requirements
 
