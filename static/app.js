@@ -22,6 +22,7 @@ const state = {
   user: null,
   selectedHour: null,
   slotRequest: 0,
+  quoteRequest: 0,
   bookingsRequest: 0,
   bookingInProgress: false,
 };
@@ -80,19 +81,30 @@ function renderAuth() {
   updateBookButton();
 }
 
-function renderSummary() {
-  const court = state.courts.find((item) => String(item.id) === elements.courtSelect.value);
-  if (!court || state.selectedHour === null) {
-    elements.quote.textContent = "Choose a slot to review your booking.";
-  } else {
-    const title = document.createElement("strong");
-    title.textContent = `${court.name} · ${slotLabel(state.selectedHour)}`;
-    const detail = document.createElement("span");
-    const hours = Number(elements.hoursSelect.value);
-    detail.textContent = `${elements.dateInput.value} · ${hours} ${hours === 1 ? "hour" : "hours"}`;
-    elements.quote.replaceChildren(title, detail);
-  }
+async function refreshQuote() {
+  const requestNumber = ++state.quoteRequest;
+  const courtId = elements.courtSelect.value;
+  const playDate = elements.dateInput.value;
+  const startHour = state.selectedHour;
+  const hours = Number(elements.hoursSelect.value);
   updateBookButton();
+  if (!courtId || !playDate || startHour === null) {
+    elements.quote.textContent = "Choose a slot to review your booking.";
+    return;
+  }
+
+  elements.quote.textContent = "Loading quote…";
+  try {
+    const path = buildQuoteUrl(Number(courtId), playDate, startHour, hours);
+    const data = await api(path);
+    if (requestNumber !== state.quoteRequest || courtId !== elements.courtSelect.value
+        || playDate !== elements.dateInput.value || startHour !== state.selectedHour
+        || hours !== Number(elements.hoursSelect.value)) return;
+    elements.quote.textContent = quoteSummary(data);
+  } catch (error) {
+    if (requestNumber !== state.quoteRequest) return;
+    elements.quote.textContent = `Quote unavailable: ${error.message}`;
+  }
 }
 
 function selectSlot(hour) {
@@ -102,7 +114,7 @@ function selectSlot(hour) {
     button.classList.toggle("selected", selected);
     button.setAttribute("aria-pressed", String(selected));
   }
-  renderSummary();
+  refreshQuote();
 }
 
 async function loadSlots() {
@@ -111,7 +123,7 @@ async function loadSlots() {
   const playDate = elements.dateInput.value;
   state.selectedHour = null;
   elements.slots.textContent = "Loading availability…";
-  renderSummary();
+  refreshQuote();
   if (!courtId || !playDate) {
     elements.slots.textContent = "Choose a court and date to see availability.";
     return;
@@ -302,7 +314,7 @@ elements.logoutButton.addEventListener("click", async () => {
 
 elements.courtSelect.addEventListener("change", loadSlots);
 elements.dateInput.addEventListener("change", loadSlots);
-elements.hoursSelect.addEventListener("change", renderSummary);
+elements.hoursSelect.addEventListener("change", refreshQuote);
 
 elements.bookButton.addEventListener("click", async () => {
   if (state.bookingInProgress || !state.user || state.selectedHour === null) return;
@@ -335,7 +347,7 @@ elements.bookButton.addEventListener("click", async () => {
 async function initialize() {
   elements.dateInput.value = todayISO();
   renderAuth();
-  renderSummary();
+  refreshQuote();
   emptyBookings("Log in to view your bookings.");
   await Promise.all([
     loadCourts(),

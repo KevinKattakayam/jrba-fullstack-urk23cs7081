@@ -46,6 +46,7 @@ python app.py
 | GET | `/api/courts` | Public | Active courts; optional `sport` filter. |
 | GET | `/api/courts/<id>` | Public | Active court details. |
 | GET | `/api/courts/<id>/slots?date=YYYY-MM-DD` | Public | Hourly availability. |
+| GET | `/api/quote?court_id=&date=&start_hour=&hours=` | Public | Price breakdown for a court and time. |
 | POST | `/api/auth/register` | Public | Register and start a session. |
 | POST | `/api/auth/login` | Public | Log in. |
 | POST | `/api/auth/logout` | Public | Clear the current session. |

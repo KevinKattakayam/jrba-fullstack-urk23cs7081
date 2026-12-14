@@ -129,6 +129,33 @@ def date_error(value):
     return None
 
 
+def booking_validation_errors(court_id, play_date, start_hour, hours):
+    errors = {}
+    if type(court_id) is not int:
+        errors["court_id"] = "Court ID must be an integer"
+    message = date_error(play_date)
+    if message is not None:
+        errors["date"] = message
+    if type(start_hour) is not int or not 6 <= start_hour <= 21:
+        errors["start_hour"] = "Start hour must be an integer from 6 to 21"
+    if type(hours) is not int or not 1 <= hours <= 3:
+        errors["hours"] = "Hours must be an integer from 1 to 3"
+    if "start_hour" not in errors and "hours" not in errors:
+        slot_error = pricing.check_slot(start_hour, hours)
+        if slot_error:
+            errors["slot"] = slot_error
+    return errors
+
+
+def query_integer(value):
+    if value is None or re.fullmatch(r"-?[0-9]+", value) is None:
+        return None
+    try:
+        return int(value)
+    except ValueError:
+        return None
+
+
 BOOKING_SELECT = (
     "SELECT b.id, b.user_id, b.court_id, c.name AS court_name, "
     "b.play_date, b.start_hour, b.hours, b.amount, b.status "
@@ -235,6 +262,32 @@ def me():
     return jsonify({"user": dict(g.current_user)})
 
 
+@app.get("/api/quote")
+def quote():
+    court_id = query_integer(request.args.get("court_id"))
+    play_date = request.args.get("date")
+    start_hour = query_integer(request.args.get("start_hour"))
+    hours = query_integer(request.args.get("hours"))
+    errors = booking_validation_errors(court_id, play_date, start_hour, hours)
+    if errors:
+        return jsonify({"error": "Validation failed", "details": errors}), 400
+
+    court_row = active_court(court_id)
+    if court_row is None:
+        return jsonify({"error": "Court not found"}), 404
+    breakdown = pricing.quote(court_row["price_per_hour"], play_date, start_hour, hours)
+    return jsonify({
+        "court_id": court_id,
+        "date": play_date,
+        "start_hour": start_hour,
+        "hours": hours,
+        "lines": [{"hour": line["hour"], "rate": line["rate"]} for line in breakdown["lines"]],
+        "subtotal": breakdown["subtotal"],
+        "gst": breakdown["gst"],
+        "total": breakdown["total"],
+    })
+
+
 @app.post("/api/bookings")
 @login_required
 def create_booking():
@@ -246,20 +299,7 @@ def create_booking():
     play_date = data.get("date")
     start_hour = data.get("start_hour")
     hours = data.get("hours")
-    errors = {}
-    if type(court_id) is not int:
-        errors["court_id"] = "Court ID must be an integer"
-    message = date_error(play_date)
-    if message is not None:
-        errors["date"] = message
-    if type(start_hour) is not int or not 6 <= start_hour <= 21:
-        errors["start_hour"] = "Start hour must be an integer from 6 to 21"
-    if type(hours) is not int or not 1 <= hours <= 3:
-        errors["hours"] = "Hours must be an integer from 1 to 3"
-    if "start_hour" not in errors and "hours" not in errors:
-        slot_error = pricing.check_slot(start_hour, hours)
-        if slot_error:
-            errors["slot"] = slot_error
+    errors = booking_validation_errors(court_id, play_date, start_hour, hours)
     if errors:
         return jsonify({"error": "Validation failed", "details": errors}), 400
 
