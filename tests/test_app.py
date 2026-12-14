@@ -43,3 +43,8 @@ def test_quote_gst_rounds_half_rupee_up():
         "gst": 68,
         "total": 443,
     }
+
+
+@pytest.mark.parametrize("start_hour,hours", [(21, 1), (20, 2), (19, 3)])
+def test_check_slot_accepts_booking_ending_at_close(start_hour, hours):
+    assert pricing.check_slot(start_hour, hours) is None
