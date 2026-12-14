@@ -13,3 +13,15 @@ test("buildQuoteUrl uses the quote API parameter names", () => {
     "/api/quote?court_id=1&date=2026-12-12&start_hour=18&hours=2"
   );
 });
+
+test("quoteSummary uses the API total for a two-hour quote", () => {
+  assert.strictEqual(
+    q.quoteSummary({
+      lines: [{ hour: 18, rate: 1600 }, { hour: 19, rate: 1600 }],
+      subtotal: 3200,
+      gst: 576,
+      total: 3776,
+    }),
+    "2 hours: ₹3,200 + GST ₹576 = ₹3,776"
+  );
+});
