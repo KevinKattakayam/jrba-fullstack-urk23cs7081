@@ -25,3 +25,10 @@ test("quoteSummary uses the API total for a two-hour quote", () => {
     "2 hours: ₹3,200 + GST ₹576 = ₹3,776"
   );
 });
+
+test("todayISO returns the Indian date after the UTC day boundary", () => {
+  assert.strictEqual(
+    q.todayISO(new Date("2026-12-12T20:00:00Z")),
+    "2026-12-13"
+  );
+});
