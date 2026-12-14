@@ -15,7 +15,13 @@ import pricing
 app = Flask(__name__)
 app.config["DATABASE_PATH"] = os.environ.get("DATABASE_PATH", "arena.db")
 app.config["APP_ENV"] = os.environ.get("APP_ENV", "development")
-app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-only-change-me")
+secret_key = os.environ.get("SECRET_KEY")
+if app.config["APP_ENV"] == "production" and (
+    not secret_key or secret_key.strip() in {"", "dev-only-secret", "dev-only-change-me"}
+):
+    raise RuntimeError("SECRET_KEY must be set in production")
+app.config["SECRET_KEY"] = secret_key or "dev-only-secret"
+app.config["SESSION_COOKIE_SECURE"] = app.config["APP_ENV"] == "production"
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
