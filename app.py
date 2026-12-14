@@ -6,7 +6,7 @@ from datetime import date
 from functools import wraps
 from pathlib import Path
 
-from flask import Flask, g, jsonify, request, session
+from flask import Flask, g, has_app_context, jsonify, request, session
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import pricing
@@ -43,6 +43,10 @@ def close_db(error=None):
 
 
 def init_db():
+    if not has_app_context():
+        with app.app_context():
+            return init_db()
+
     base_dir = Path(__file__).resolve().parent
     db = get_db()
     db.executescript((base_dir / "schema.sql").read_text(encoding="utf-8"))
