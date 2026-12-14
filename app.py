@@ -9,6 +9,8 @@ from pathlib import Path
 from flask import Flask, g, jsonify, request, session
 from werkzeug.security import check_password_hash, generate_password_hash
 
+import pricing
+
 
 app = Flask(__name__)
 app.config["DATABASE_PATH"] = os.environ.get("DATABASE_PATH", "arena.db")
@@ -109,6 +111,32 @@ def json_object():
     return data, None
 
 
+def date_error(value):
+    if value is None:
+        return "Date is required"
+    if not isinstance(value, str) or re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value) is None:
+        return "Use YYYY-MM-DD format"
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return "Enter a valid calendar date"
+    return None
+
+
+BOOKING_SELECT = (
+    "SELECT b.id, b.user_id, b.court_id, c.name AS court_name, "
+    "b.play_date, b.start_hour, b.hours, b.amount, b.status "
+    "FROM bookings AS b JOIN courts AS c ON c.id = b.court_id"
+)
+
+
+def booking_by_id(booking_id):
+    return get_db().execute(
+        BOOKING_SELECT + " WHERE b.id = ?",
+        (booking_id,),
+    ).fetchone()
+
+
 @app.post("/api/auth/register")
 def register():
     data, error = json_object()
@@ -201,6 +229,120 @@ def me():
     return jsonify({"user": dict(g.current_user)})
 
 
+@app.post("/api/bookings")
+@login_required
+def create_booking():
+    data, error = json_object()
+    if error is not None:
+        return error
+
+    court_id = data.get("court_id")
+    play_date = data.get("date")
+    start_hour = data.get("start_hour")
+    hours = data.get("hours")
+    errors = {}
+    if type(court_id) is not int:
+        errors["court_id"] = "Court ID must be an integer"
+    message = date_error(play_date)
+    if message is not None:
+        errors["date"] = message
+    if type(start_hour) is not int or not 6 <= start_hour <= 21:
+        errors["start_hour"] = "Start hour must be an integer from 6 to 21"
+    if type(hours) is not int or not 1 <= hours <= 3:
+        errors["hours"] = "Hours must be an integer from 1 to 3"
+    if "start_hour" not in errors and "hours" not in errors:
+        slot_error = pricing.check_slot(start_hour, hours)
+        if slot_error:
+            errors["slot"] = slot_error
+    if errors:
+        return jsonify({"error": "Validation failed", "details": errors}), 400
+
+    db = get_db()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        court_row = active_court(court_id)
+        if court_row is None:
+            db.rollback()
+            return jsonify({"error": "Court not found"}), 404
+
+        conflict = db.execute(
+            "SELECT 1 FROM bookings WHERE court_id = ? AND play_date = ? "
+            "AND status = 'booked' AND start_hour < ? "
+            "AND start_hour + hours > ? LIMIT 1",
+            (court_id, play_date, start_hour + hours, start_hour),
+        ).fetchone()
+        if conflict is not None:
+            db.rollback()
+            return jsonify({"error": "Slot already booked"}), 409
+
+        amount = pricing.quote(court_row["price_per_hour"], play_date, start_hour, hours)["total"]
+        cursor = db.execute(
+            "INSERT INTO bookings (user_id, court_id, play_date, start_hour, hours, amount) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (g.current_user["id"], court_id, play_date, start_hour, hours, amount),
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return jsonify(dict(booking_by_id(cursor.lastrowid))), 201
+
+
+@app.get("/api/bookings/mine")
+@login_required
+def my_bookings():
+    rows = get_db().execute(
+        BOOKING_SELECT + " WHERE b.user_id = ? ORDER BY b.play_date, b.start_hour, b.id",
+        (g.current_user["id"],),
+    ).fetchall()
+    return jsonify({"count": len(rows), "bookings": [dict(row) for row in rows]})
+
+
+@app.post("/api/bookings/<int:booking_id>/cancel")
+@login_required
+def cancel_booking(booking_id):
+    db = get_db()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        booking = booking_by_id(booking_id)
+        if booking is None:
+            db.rollback()
+            return jsonify({"error": "Booking not found"}), 404
+        if booking["user_id"] != g.current_user["id"] and g.current_user["role"] != "staff":
+            db.rollback()
+            return jsonify({"error": "Not your booking"}), 403
+        if booking["status"] == "cancelled":
+            db.rollback()
+            return jsonify({"error": "Booking already cancelled"}), 409
+
+        db.execute("UPDATE bookings SET status = 'cancelled' WHERE id = ?", (booking_id,))
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return jsonify(dict(booking_by_id(booking_id)))
+
+
+@app.get("/api/admin/bookings")
+@staff_required
+def staff_bookings():
+    play_date = request.args.get("date")
+    message = date_error(play_date)
+    if message is not None:
+        return jsonify({"error": "Validation failed", "details": {"date": message}}), 400
+
+    rows = get_db().execute(
+        "SELECT b.id, b.user_id, b.court_id, c.name AS court_name, "
+        "b.play_date, b.start_hour, b.hours, b.amount, b.status, "
+        "u.name AS customer_name FROM bookings AS b "
+        "JOIN courts AS c ON c.id = b.court_id "
+        "JOIN users AS u ON u.id = b.user_id "
+        "WHERE b.play_date = ? ORDER BY b.court_id, b.start_hour, b.id",
+        (play_date,),
+    ).fetchall()
+    return jsonify({"count": len(rows), "bookings": [dict(row) for row in rows]})
+
+
 @app.get("/api/health")
 def health():
     return jsonify({"status": "ok", "env": app.config["APP_ENV"]})
@@ -233,17 +375,7 @@ def court_slots(court_id):
         return jsonify({"error": "Court not found"}), 404
 
     requested_date = request.args.get("date")
-    if requested_date is None:
-        message = "Date is required"
-    elif re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", requested_date) is None:
-        message = "Use YYYY-MM-DD format"
-    else:
-        try:
-            date.fromisoformat(requested_date)
-        except ValueError:
-            message = "Enter a valid calendar date"
-        else:
-            message = None
+    message = date_error(requested_date)
     if message is not None:
         return jsonify({"error": "Validation failed", "details": {"date": message}}), 400
 
