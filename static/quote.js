@@ -4,6 +4,7 @@
 function todayISO(now) {
   // Today's date in India as YYYY-MM-DD - the default value of the date box
   now = now || new Date();
+  // AI-assisted: OpenAI Codex.
   const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit"
   }).formatToParts(now);

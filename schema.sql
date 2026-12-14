@@ -1,12 +1,11 @@
--- AI-assisted schema: review the table definitions and constraints before submission.
+-- AI-assisted: OpenAI Codex.
 DROP TABLE IF EXISTS bookings;
 DROP TABLE IF EXISTS courts;
 DROP TABLE IF EXISTS users;
 
--- AI-assisted connection setting: foreign keys are enabled for this connection.
 PRAGMA foreign_keys = ON;
 
--- AI-assisted users table.
+-- AI-assisted: OpenAI Codex.
 CREATE TABLE users (
     id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
     name TEXT NOT NULL,
@@ -16,7 +15,7 @@ CREATE TABLE users (
         CHECK (role IN ('customer', 'staff'))
 );
 
--- AI-assisted courts table.
+-- AI-assisted: OpenAI Codex.
 CREATE TABLE courts (
     id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
     name TEXT NOT NULL UNIQUE,
@@ -28,7 +27,7 @@ CREATE TABLE courts (
         CHECK (is_active IN (0, 1))
 );
 
--- AI-assisted bookings table.
+-- AI-assisted: OpenAI Codex.
 CREATE TABLE bookings (
     id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
     user_id INTEGER NOT NULL REFERENCES users(id),

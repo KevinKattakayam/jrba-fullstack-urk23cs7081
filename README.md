@@ -1,6 +1,6 @@
 # Aadukalam Sports Arena
 
-A Flask and SQLite application for browsing sports courts, checking availability, and managing bookings.
+A fictional educational assessment demonstration built with Flask and SQLite for browsing sports courts, checking availability, and managing bookings.
 
 **Live application:** [Add deployed URL after deployment]
 
@@ -19,6 +19,7 @@ python app.py
 ```
 
 Open `http://127.0.0.1:5000/`. The application creates and seeds `arena.db` if it does not exist. It does not reset an existing database on startup.
+The seeded accounts and passwords are assessment-only sample credentials.
 
 Environment variables are read from the process environment. `.env.example` is a reference; Flask does not load `.env` files in this project.
 
@@ -58,7 +59,15 @@ python app.py
 
 ## Tests
 
-Run Python tests with `python -m pytest` and JavaScript tests with `node --test`. The final assessment test suite has not yet been added.
+Run the completed test suites with:
+
+```bash
+python -m pytest -v
+node --test tests/quote.test.js
+node tests/quote.test.js
+```
+
+The suites pass 31 Python tests and 9 individual JavaScript tests locally.
 
 ## Render deployment settings
 

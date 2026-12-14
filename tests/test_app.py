@@ -219,3 +219,28 @@ def test_json_404_and_405_errors(isolated_client):
     method = isolated_client.delete("/api/courts")
     assert missing.status_code == 404 and missing.get_json() == {"error": "Not found"}
     assert method.status_code == 405 and method.get_json() == {"error": "Method not allowed"}
+
+
+# AI-assisted: OpenAI Codex.
+def test_negative_resource_ids_use_specific_404_responses(isolated_client):
+    for path in ("/api/courts/-1", "/api/courts/-1/slots?date=2026-12-12"):
+        response = isolated_client.get(path)
+        assert response.status_code == 404
+        assert response.get_json() == {"error": "Court not found"}
+
+    assert isolated_client.get("/api/courts/1").status_code == 200
+    assert isolated_client.get("/api/courts/1/slots?date=2026-12-12").status_code == 200
+    nonnumeric = isolated_client.get("/api/courts/not-an-id")
+    assert nonnumeric.status_code == 404
+    assert nonnumeric.get_json() == {"error": "Not found"}
+    assert isolated_client.post("/api/bookings/-1/cancel").status_code == 401
+
+    assert login(isolated_client, "arun@example.com", "Arun@2026").status_code == 200
+    missing = isolated_client.post("/api/bookings/-1/cancel")
+    assert missing.status_code == 404
+    assert missing.get_json() == {"error": "Booking not found"}
+    assert isolated_client.post("/api/bookings/3/cancel").status_code == 403
+    assert isolated_client.post("/api/bookings/1/cancel").status_code == 200
+    nonnumeric = isolated_client.post("/api/bookings/not-an-id/cancel")
+    assert nonnumeric.status_code == 404
+    assert nonnumeric.get_json() == {"error": "Not found"}

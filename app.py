@@ -348,7 +348,7 @@ def my_bookings():
     return jsonify({"count": len(rows), "bookings": [dict(row) for row in rows]})
 
 
-@app.post("/api/bookings/<int:booking_id>/cancel")
+@app.post("/api/bookings/<int(signed=True):booking_id>/cancel")
 @login_required
 def cancel_booking(booking_id):
     db = get_db()
@@ -416,7 +416,7 @@ def courts():
     return jsonify({"count": len(rows), "courts": [dict(row) for row in rows]})
 
 
-@app.get("/api/courts/<int:court_id>")
+@app.get("/api/courts/<int(signed=True):court_id>")
 def court(court_id):
     row = active_court(court_id)
     if row is None:
@@ -424,7 +424,7 @@ def court(court_id):
     return jsonify(dict(row))
 
 
-@app.get("/api/courts/<int:court_id>/slots")
+@app.get("/api/courts/<int(signed=True):court_id>/slots")
 def court_slots(court_id):
     if active_court(court_id) is None:
         return jsonify({"error": "Court not found"}), 404
