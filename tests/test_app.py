@@ -34,3 +34,12 @@ def test_quote_peak_starts_at_18():
         "gst": 90,
         "total": 590,
     }
+
+
+def test_quote_gst_rounds_half_rupee_up():
+    assert pricing.quote(300, "2026-12-14", 19, 1) == {
+        "lines": [{"hour": 19, "rate": 375}],
+        "subtotal": 375,
+        "gst": 68,
+        "total": 443,
+    }
