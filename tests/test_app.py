@@ -25,3 +25,12 @@ def test_health(client):
 
 def test_quote_weekday_morning():
     assert pricing.quote(400, "2026-12-14", 7, 1)["total"] == 472
+
+
+def test_quote_peak_starts_at_18():
+    assert pricing.quote(400, "2026-12-14", 18, 1) == {
+        "lines": [{"hour": 18, "rate": 500}],
+        "subtotal": 500,
+        "gst": 90,
+        "total": 590,
+    }
